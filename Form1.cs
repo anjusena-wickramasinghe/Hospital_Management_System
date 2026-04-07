@@ -7,6 +7,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using MySql.Data.MySqlClient;
 
 namespace Hospital_Management_System
 {
@@ -19,15 +20,62 @@ namespace Hospital_Management_System
 
         private void btnLogin_Click(object sender, EventArgs e)
         {
-            if(txtUsername.Text=="admin"&& txtPassword.Text=="1234")
-            {
-                Main mn = new Main();
-                mn.Show();
+            string username = txtUsername.Text.Trim();
+            string password = txtPassword.Text.Trim();
 
-            }
-            else if(txtUsername.Text != "admin" || txtPassword.Text != "1234")
+            if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
             {
-                MessageBox.Show("Invalid username or password");
+                MessageBox.Show("Please enter username and password.");
+                return;
+            }
+
+            try
+            {
+                using (MySqlConnection conn = new DatabaseConnection().GetConnection())
+                {
+                    conn.Open();
+
+                    // Create users table if it doesn't exist and seed default admin
+                    string createTable = @"CREATE TABLE IF NOT EXISTS users (
+                        userid INT PRIMARY KEY AUTO_INCREMENT,
+                        username VARCHAR(50) NOT NULL UNIQUE,
+                        password VARCHAR(100) NOT NULL
+                    );";
+                    using (MySqlCommand createCmd = new MySqlCommand(createTable, conn))
+                        createCmd.ExecuteNonQuery();
+
+                    // Seed admin if table is empty
+                    using (MySqlCommand countCmd = new MySqlCommand("SELECT COUNT(*) FROM users", conn))
+                    {
+                        int count = Convert.ToInt32(countCmd.ExecuteScalar());
+                        if (count == 0)
+                        {
+                            using (MySqlCommand seedCmd = new MySqlCommand("INSERT INTO users(username,password) VALUES('admin','1234')", conn))
+                                seedCmd.ExecuteNonQuery();
+                        }
+                    }
+
+                    string query = "SELECT COUNT(*) FROM users WHERE username=@u AND password=@p";
+                    using (MySqlCommand cmd = new MySqlCommand(query, conn))
+                    {
+                        cmd.Parameters.AddWithValue("@u", username);
+                        cmd.Parameters.AddWithValue("@p", password);
+                        int count = Convert.ToInt32(cmd.ExecuteScalar());
+                        if (count > 0)
+                        {
+                            new Main().Show();
+                            this.Hide();
+                        }
+                        else
+                        {
+                            MessageBox.Show("Invalid username or password.");
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Login error: " + ex.Message);
             }
         }
     }

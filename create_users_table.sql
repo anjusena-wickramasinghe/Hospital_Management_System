@@ -1,0 +1,9 @@
+-- Run this in your HospitalDB MySQL database
+CREATE TABLE IF NOT EXISTS users (
+    userid INT PRIMARY KEY AUTO_INCREMENT,
+    username VARCHAR(50) NOT NULL UNIQUE,
+    password VARCHAR(100) NOT NULL
+);
+
+-- Insert default admin user (change password as needed)
+INSERT INTO users (username, password) VALUES ('admin', '1234');

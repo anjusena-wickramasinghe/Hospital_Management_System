@@ -1,14 +1,7 @@
-﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel;
+using System;
 using System.Data;
-using System.Drawing;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 using MySql.Data.MySqlClient;
-using static System.Windows.Forms.VisualStyles.VisualStyleElement;
 
 namespace Hospital_Management_System
 {
@@ -19,190 +12,133 @@ namespace Hospital_Management_System
             InitializeComponent();
         }
 
-        private void label2_Click(object sender, EventArgs e)
+        private void Nurse_Load(object sender, EventArgs e)
         {
-
+            NurseData();
+            dataGridView1.CellClick += DataGridView1_CellClick;
         }
 
-        private void button1_Click(object sender, EventArgs e)
+        private void NurseData(string filter = "")
         {
-            if (!int.TryParse(textBox1.Text, out int nurseid))
-            {
-                MessageBox.Show("Please enter a valid Nurse ID (numbers only)");
-                return;
-            }
+            string query = string.IsNullOrWhiteSpace(filter)
+                ? "SELECT * FROM nurse"
+                : "SELECT * FROM nurse WHERE nurseid LIKE @f OR nursename LIKE @f";
 
-            string nursename = textBox2.Text.Trim();
-            string phone = textBox3.Text.Trim();
-            string department = textBox4.Text.Trim();
-
-            if (string.IsNullOrWhiteSpace(nursename))
-            {
-                MessageBox.Show("Nurse name cannot be empty!");
-                return;
-            }
-
-            string query = "INSERT INTO nurse(nurseid, nursename, phone, department) " +
-                           "VALUES (@nurseid, @nursename, @phone, @department)";
-
-            try
-            {
-                using (MySqlConnection conn = new DatabaseConnection().GetConnection())
-                {
-                    conn.Open();
-
-                    
-                    string checkQuery = "SELECT COUNT(*) FROM nurse WHERE nurseid = @nurseid";
-                    using (MySqlCommand checkCmd = new MySqlCommand(checkQuery, conn))
-                    {
-                        checkCmd.Parameters.AddWithValue("@nurseid", nurseid);
-                        int count = Convert.ToInt32(checkCmd.ExecuteScalar());
-                        if (count > 0)
-                        {
-                            MessageBox.Show($"Nurse ID {nurseid} already exists!");
-                            return;
-                        }
-                    }
-
-                    
-                    using (MySqlCommand cmd = new MySqlCommand(query, conn))
-                    {
-                        cmd.Parameters.AddWithValue("@nurseid", nurseid);
-                        cmd.Parameters.AddWithValue("@nursename", nursename);
-                        cmd.Parameters.AddWithValue("@phone", phone);
-                        cmd.Parameters.AddWithValue("@department", department);
-
-                        int rowsAffected = cmd.ExecuteNonQuery();
-
-                        if (rowsAffected > 0)
-                        {
-                            MessageBox.Show("Record inserted successfully!");
-                            NurseData();
-                        }
-                    }
-                }
-            }
-            catch (MySqlException ex)
-            {
-                MessageBox.Show($"MySQL Error #{ex.Number}:\n{ex.Message}\n\n" +
-                              $"Verify your table structure matches:\n" +
-                              $"nurseid INT, nursename VARCHAR, phone VARCHAR, department VARCHAR");
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"Unexpected error: {ex.Message}");
-            }
-        }
-
-        private void button2_Click(object sender, EventArgs e)
-        {
-            
-            if (!int.TryParse(textBox1.Text, out int nurseid))
-            {
-                MessageBox.Show("Please enter a valid Nurse ID (numbers only)");
-                return;
-            }
-
-            string nursename = textBox2.Text;
-            string phone = textBox3.Text;
-            string department = textBox4.Text;
-            string speciality = ""; 
-
-            if (string.IsNullOrWhiteSpace(nursename))
-            {
-                MessageBox.Show("Nurse name cannot be empty!");
-                return;
-            }
-
-            string query = "UPDATE nurse SET nursename=@nursename, speciality=@speciality, phone=@phone, department=@department WHERE nurseid=@nurseid";
-
-            try
-            {
-                using (MySqlConnection conn = new DatabaseConnection().GetConnection())
-                {
-                    conn.Open();
-                    using (MySqlCommand cmd = new MySqlCommand(query, conn))
-                    {
-                        cmd.Parameters.AddWithValue("@nurseid", nurseid);
-                        cmd.Parameters.AddWithValue("@nursename", nursename);
-                        cmd.Parameters.AddWithValue("@speciality", speciality); 
-                        cmd.Parameters.AddWithValue("@phone", phone);
-                        cmd.Parameters.AddWithValue("@department", department);
-
-                        int rowsAffected = cmd.ExecuteNonQuery();
-
-                        if (rowsAffected == 0)
-                        {
-                            MessageBox.Show("No nurse found with ID: " + nurseid);
-                        }
-                        else
-                        {
-                            MessageBox.Show("Record updated successfully!");
-                            NurseData();
-                        }
-                    }
-                }
-            }
-            catch (MySqlException ex)
-            {
-                MessageBox.Show($"Database error #{ex.Number}: {ex.Message}");
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"Error: {ex.Message}");
-            }
-        }
-
-        private void button3_Click(object sender, EventArgs e)
-        {
-            int nurseid = int.Parse(textBox1.Text);
-            
-
-            string query = "delete from nurse where nurseid= @nurseid";
             using (MySqlConnection conn = new DatabaseConnection().GetConnection())
             {
                 conn.Open();
                 using (MySqlCommand cmd = new MySqlCommand(query, conn))
                 {
-                    cmd.Parameters.AddWithValue("@nurseid", nurseid);
-                    cmd.ExecuteNonQuery();
-
-                }
-
-            }
-            MessageBox.Show("Record deleted successfully!");
-            NurseData();
-        }
-
-        private void Nurse_Load(object sender, EventArgs e)
-        {
-            NurseData();
-
-
-        }
-        private void NurseData()
-        {
-            string query = "select * from nurse";
-            string connectionString = "server=localhost;Database=HospitalDB;Uid=root;pwd=Anji#se2003;";
-            using (MySqlConnection conn = new MySqlConnection(connectionString))
-            {
-                conn.Open();
-                using (MySqlCommand cmd = new MySqlCommand(query, conn))
-                {
+                    if (!string.IsNullOrWhiteSpace(filter))
+                        cmd.Parameters.AddWithValue("@f", "%" + filter + "%");
                     MySqlDataAdapter adapter = new MySqlDataAdapter(cmd);
-
-                    DataTable dataTable = new DataTable();
-                    adapter.Fill(dataTable);
-                    dataGridView1.DataSource = dataTable;
-
+                    DataTable dt = new DataTable();
+                    adapter.Fill(dt);
+                    dataGridView1.DataSource = dt;
                 }
             }
         }
 
-        private void textBox1_TextChanged(object sender, EventArgs e)
+        private void DataGridView1_CellClick(object sender, DataGridViewCellEventArgs e)
         {
-
+            if (e.RowIndex < 0) return;
+            DataGridViewRow row = dataGridView1.Rows[e.RowIndex];
+            textBox1.Text = row.Cells["nurseid"].Value?.ToString();
+            textBox2.Text = row.Cells["nursename"].Value?.ToString();
+            textBox3.Text = row.Cells["phone"].Value?.ToString();
+            textBox4.Text = row.Cells["department"].Value?.ToString();
         }
+
+        private void txtSearch_TextChanged(object sender, EventArgs e)
+        {
+            NurseData(txtSearch.Text.Trim());
+        }
+
+        private void label2_Click(object sender, EventArgs e) { }
+
+        private void button1_Click(object sender, EventArgs e)
+        {
+            if (!int.TryParse(textBox1.Text, out int nurseid)) { MessageBox.Show("Valid Nurse ID required."); return; }
+            string nursename = textBox2.Text.Trim();
+            if (string.IsNullOrWhiteSpace(nursename)) { MessageBox.Show("Nurse name required."); return; }
+
+            try
+            {
+                using (MySqlConnection conn = new DatabaseConnection().GetConnection())
+                {
+                    conn.Open();
+                    using (MySqlCommand chk = new MySqlCommand("SELECT COUNT(*) FROM nurse WHERE nurseid=@id", conn))
+                    {
+                        chk.Parameters.AddWithValue("@id", nurseid);
+                        if (Convert.ToInt32(chk.ExecuteScalar()) > 0) { MessageBox.Show($"Nurse ID {nurseid} already exists!"); return; }
+                    }
+                    string query = "INSERT INTO nurse(nurseid,nursename,phone,department) VALUES(@id,@name,@phone,@dept)";
+                    using (MySqlCommand cmd = new MySqlCommand(query, conn))
+                    {
+                        cmd.Parameters.AddWithValue("@id", nurseid);
+                        cmd.Parameters.AddWithValue("@name", nursename);
+                        cmd.Parameters.AddWithValue("@phone", textBox3.Text.Trim());
+                        cmd.Parameters.AddWithValue("@dept", textBox4.Text.Trim());
+                        cmd.ExecuteNonQuery();
+                    }
+                }
+                MessageBox.Show("Record inserted successfully!");
+                NurseData();
+            }
+            catch (Exception ex) { MessageBox.Show("Error: " + ex.Message); }
+        }
+
+        private void button2_Click(object sender, EventArgs e)
+        {
+            if (!int.TryParse(textBox1.Text, out int nurseid)) { MessageBox.Show("Valid Nurse ID required."); return; }
+            string nursename = textBox2.Text.Trim();
+            if (string.IsNullOrWhiteSpace(nursename)) { MessageBox.Show("Nurse name required."); return; }
+
+            try
+            {
+                using (MySqlConnection conn = new DatabaseConnection().GetConnection())
+                {
+                    conn.Open();
+                    string query = "UPDATE nurse SET nursename=@name,phone=@phone,department=@dept WHERE nurseid=@id";
+                    using (MySqlCommand cmd = new MySqlCommand(query, conn))
+                    {
+                        cmd.Parameters.AddWithValue("@id", nurseid);
+                        cmd.Parameters.AddWithValue("@name", nursename);
+                        cmd.Parameters.AddWithValue("@phone", textBox3.Text.Trim());
+                        cmd.Parameters.AddWithValue("@dept", textBox4.Text.Trim());
+                        int rows = cmd.ExecuteNonQuery();
+                        if (rows == 0) { MessageBox.Show("No nurse found with ID: " + nurseid); return; }
+                    }
+                }
+                MessageBox.Show("Record updated successfully!");
+                NurseData();
+            }
+            catch (Exception ex) { MessageBox.Show("Error: " + ex.Message); }
+        }
+
+        private void button3_Click(object sender, EventArgs e)
+        {
+            if (!int.TryParse(textBox1.Text, out int nurseid)) { MessageBox.Show("Valid Nurse ID required."); return; }
+            if (MessageBox.Show($"Delete nurse {nurseid}?", "Confirm", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+
+            try
+            {
+                using (MySqlConnection conn = new DatabaseConnection().GetConnection())
+                {
+                    conn.Open();
+                    using (MySqlCommand cmd = new MySqlCommand("DELETE FROM nurse WHERE nurseid=@id", conn))
+                    {
+                        cmd.Parameters.AddWithValue("@id", nurseid);
+                        cmd.ExecuteNonQuery();
+                    }
+                }
+                MessageBox.Show("Record deleted successfully!");
+                textBox1.Text = textBox2.Text = textBox3.Text = textBox4.Text = "";
+                NurseData();
+            }
+            catch (Exception ex) { MessageBox.Show("Error: " + ex.Message); }
+        }
+
+        private void textBox1_TextChanged(object sender, EventArgs e) { }
     }
-    
 }

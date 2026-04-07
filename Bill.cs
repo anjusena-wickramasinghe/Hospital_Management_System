@@ -1,14 +1,9 @@
-﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel;
+using System;
 using System.Data;
-using System.Drawing;
+using System.IO;
 using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 using MySql.Data.MySqlClient;
-using static System.Windows.Forms.VisualStyles.VisualStyleElement;
 
 namespace Hospital_Management_System
 {
@@ -19,111 +14,162 @@ namespace Hospital_Management_System
             InitializeComponent();
         }
 
-        private void btnInsert_Click(object sender, EventArgs e)
+        private void Bill_Load(object sender, EventArgs e)
         {
-            int bid = int.Parse(textBox1.Text);
-            string patientname = textBox2.Text;
-            string amount = textBox3.Text;
-            string status = textBox4.Text;
-          
+            BillData();
+            dataGridView1.CellClick += DataGridView1_CellClick;
+        }
 
-            string query = "insert into bills(bid,patientname,amount,status)values(@bid,@patientname,@amount,@status)";
+        private void BillData(string filter = "")
+        {
+            string query = string.IsNullOrWhiteSpace(filter)
+                ? "SELECT * FROM bills"
+                : "SELECT * FROM bills WHERE bid LIKE @f OR patientname LIKE @f";
+
             using (MySqlConnection conn = new DatabaseConnection().GetConnection())
             {
                 conn.Open();
                 using (MySqlCommand cmd = new MySqlCommand(query, conn))
                 {
-                    cmd.Parameters.AddWithValue("@bid", bid);
-                    cmd.Parameters.AddWithValue("@patientname", patientname);
-                    cmd.Parameters.AddWithValue("amount", amount);
-                    cmd.Parameters.AddWithValue("@status", status);
-                   
-                    cmd.ExecuteNonQuery();
+                    if (!string.IsNullOrWhiteSpace(filter))
+                        cmd.Parameters.AddWithValue("@f", "%" + filter + "%");
+                    MySqlDataAdapter adapter = new MySqlDataAdapter(cmd);
+                    DataTable dt = new DataTable();
+                    adapter.Fill(dt);
+                    dataGridView1.DataSource = dt;
                 }
-
             }
-            MessageBox.Show("Record inserted successfully!");
-            BillData();
+        }
+
+        private void DataGridView1_CellClick(object sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex < 0) return;
+            DataGridViewRow row = dataGridView1.Rows[e.RowIndex];
+            textBox1.Text = row.Cells["bid"].Value?.ToString();
+            textBox2.Text = row.Cells["patientname"].Value?.ToString();
+            textBox3.Text = row.Cells["amount"].Value?.ToString();
+            textBox4.Text = row.Cells["status"].Value?.ToString();
+        }
+
+        private void txtSearch_TextChanged(object sender, EventArgs e)
+        {
+            BillData(txtSearch.Text.Trim());
+        }
+
+        private void btnInsert_Click(object sender, EventArgs e)
+        {
+            if (!int.TryParse(textBox1.Text, out int bid)) { MessageBox.Show("Valid Bill ID required."); return; }
+
+            try
+            {
+                using (MySqlConnection conn = new DatabaseConnection().GetConnection())
+                {
+                    conn.Open();
+                    string query = "INSERT INTO bills(bid,patientname,amount,status) VALUES(@bid,@pname,@amount,@status)";
+                    using (MySqlCommand cmd = new MySqlCommand(query, conn))
+                    {
+                        cmd.Parameters.AddWithValue("@bid", bid);
+                        cmd.Parameters.AddWithValue("@pname", textBox2.Text.Trim());
+                        cmd.Parameters.AddWithValue("@amount", textBox3.Text.Trim());
+                        cmd.Parameters.AddWithValue("@status", textBox4.Text.Trim());
+                        cmd.ExecuteNonQuery();
+                    }
+                }
+                MessageBox.Show("Record inserted successfully!");
+                BillData();
+            }
+            catch (Exception ex) { MessageBox.Show("Error: " + ex.Message); }
         }
 
         private void btnUpdate_Click(object sender, EventArgs e)
         {
+            if (!int.TryParse(textBox1.Text, out int bid)) { MessageBox.Show("Valid Bill ID required."); return; }
 
-            int bid = int.Parse(textBox1.Text);
-            string patientname = textBox2.Text;
-            string amount = textBox3.Text;
-            string status = textBox4.Text;
-
-            string query = "update bills set patientname=@patientname,amount=@amount,status=@status where bid=@bid)";
-            using (MySqlConnection conn = new DatabaseConnection().GetConnection())
+            try
             {
-                conn.Open();
-                using (MySqlCommand cmd = new MySqlCommand(query, conn))
+                using (MySqlConnection conn = new DatabaseConnection().GetConnection())
                 {
-                    cmd.Parameters.AddWithValue("@bid", bid);
-                    cmd.Parameters.AddWithValue("@patientname", patientname);
-                    cmd.Parameters.AddWithValue("amount", amount);
-                    cmd.Parameters.AddWithValue("@status", status);
-
-                    cmd.ExecuteNonQuery();
+                    conn.Open();
+                    string query = "UPDATE bills SET patientname=@pname,amount=@amount,status=@status WHERE bid=@bid";
+                    using (MySqlCommand cmd = new MySqlCommand(query, conn))
+                    {
+                        cmd.Parameters.AddWithValue("@bid", bid);
+                        cmd.Parameters.AddWithValue("@pname", textBox2.Text.Trim());
+                        cmd.Parameters.AddWithValue("@amount", textBox3.Text.Trim());
+                        cmd.Parameters.AddWithValue("@status", textBox4.Text.Trim());
+                        int rows = cmd.ExecuteNonQuery();
+                        if (rows == 0) { MessageBox.Show("No bill found with ID: " + bid); return; }
+                    }
                 }
+                MessageBox.Show("Record updated successfully!");
+                BillData();
             }
-            MessageBox.Show("Record update successfully");
-            BillData();
+            catch (Exception ex) { MessageBox.Show("Error: " + ex.Message); }
         }
 
         private void btnDelete_Click(object sender, EventArgs e)
         {
+            if (!int.TryParse(textBox1.Text, out int bid)) { MessageBox.Show("Valid Bill ID required."); return; }
+            if (MessageBox.Show($"Delete bill {bid}?", "Confirm", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
 
-
-            int bid = int.Parse(textBox1.Text);
-           
-
-            string query = "delete from bills where bid=@bid";
-            using (MySqlConnection conn = new DatabaseConnection().GetConnection())
+            try
             {
-                conn.Open();
-                using (MySqlCommand cmd = new MySqlCommand(query, conn))
+                using (MySqlConnection conn = new DatabaseConnection().GetConnection())
                 {
-                    cmd.Parameters.AddWithValue("@bid", bid);
-                    cmd.ExecuteNonQuery();
-
+                    conn.Open();
+                    using (MySqlCommand cmd = new MySqlCommand("DELETE FROM bills WHERE bid=@bid", conn))
+                    {
+                        cmd.Parameters.AddWithValue("@bid", bid);
+                        cmd.ExecuteNonQuery();
+                    }
                 }
+                MessageBox.Show("Record deleted successfully!");
+                textBox1.Text = textBox2.Text = textBox3.Text = textBox4.Text = "";
+                BillData();
             }
-            MessageBox.Show("Record delete successfully");
-            BillData();
+            catch (Exception ex) { MessageBox.Show("Error: " + ex.Message); }
         }
 
-        private void Bill_Load(object sender, EventArgs e)
+        private void btnDischarge_Click(object sender, EventArgs e)
         {
-            BillData();
+            if (!int.TryParse(textBox1.Text, out int bid)) { MessageBox.Show("Valid Bill ID required."); return; }
+            if (MessageBox.Show($"Mark bill {bid} as Paid/Discharged?", "Confirm Discharge", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
 
-
-        }
-        private void BillData()
-        {
-            string query = "select * from bills";
-            string connectionString = "server=localhost;Database=HospitalDB;Uid=root;pwd=Anji#se2003;";
-            using (MySqlConnection conn = new MySqlConnection(connectionString))
+            try
             {
-                conn.Open();
-                using (MySqlCommand cmd = new MySqlCommand(query, conn))
+                using (MySqlConnection conn = new DatabaseConnection().GetConnection())
                 {
-                    MySqlDataAdapter adapter = new MySqlDataAdapter(cmd);
-
-                    DataTable dataTable = new DataTable();
-                    adapter.Fill(dataTable);
-                    dataGridView1.DataSource = dataTable;
-
+                    conn.Open();
+                    using (MySqlCommand cmd = new MySqlCommand("UPDATE bills SET status='Paid/Discharged' WHERE bid=@bid", conn))
+                    {
+                        cmd.Parameters.AddWithValue("@bid", bid);
+                        int rows = cmd.ExecuteNonQuery();
+                        if (rows == 0) { MessageBox.Show("No bill found with ID: " + bid); return; }
+                    }
                 }
+                MessageBox.Show("Patient discharged successfully!");
+                BillData();
             }
-
+            catch (Exception ex) { MessageBox.Show("Error: " + ex.Message); }
         }
 
-        private void textBox1_TextChanged(object sender, EventArgs e)
+        private void btnExport_Click(object sender, EventArgs e)
         {
+            SaveFileDialog dlg = new SaveFileDialog { Filter = "CSV files|*.csv", FileName = "bills.csv" };
+            if (dlg.ShowDialog() != DialogResult.OK) return;
 
+            DataTable dt = dataGridView1.DataSource as DataTable;
+            if (dt == null) return;
+
+            using (StreamWriter sw = new StreamWriter(dlg.FileName))
+            {
+                sw.WriteLine(string.Join(",", dt.Columns.OfType<DataColumn>().Select(c => c.ColumnName).ToArray()));
+                foreach (DataRow row in dt.Rows)
+                    sw.WriteLine(string.Join(",", row.ItemArray.Select(v => "\"" + v?.ToString() + "\"").ToArray()));
+            }
+            MessageBox.Show("Exported successfully!");
         }
+
+        private void textBox1_TextChanged(object sender, EventArgs e) { }
     }
-    
 }
